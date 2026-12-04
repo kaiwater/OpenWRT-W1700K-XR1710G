@@ -1,4 +1,5 @@
 config settings 'settings'
 	# Allow the CPU to use the overclocked OPPs above 1200 MHz.
 	# Not all units are stable at these frequencies.
-	option boost '0'
+	# Default to the advertised 1400 MHz; set to 0 for the 1200 MHz stock cap.
+	option boost '1'
