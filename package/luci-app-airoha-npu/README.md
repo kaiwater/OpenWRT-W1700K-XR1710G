@@ -26,7 +26,8 @@ Real-time monitoring and management dashboard for the Airoha AN7581 SoC on OpenW
 - Current frequency display with visual bar graph
 - Governor selection (performance, ondemand, schedutil, etc.)
 - Max frequency selection from available OPP entries
-- Direct PLL overclock control (500-1600 MHz) with hardware register programming
+- 700-1400 MHz overclock via the cpufreq OPP table (turbo OPPs need `boost=1`);
+  direct PLL programming for other frequencies requires `/dev/mem`
 - Overclock detection and warning for unstable frequencies
 
 ### NPU & Offload Engine
@@ -62,7 +63,8 @@ Real-time monitoring and management dashboard for the Airoha AN7581 SoC on OpenW
 - OpenWrt with LuCI (24.10+)
 - Airoha AN7581 target (`@TARGET_airoha`)
 - PPE debugfs (`/sys/kernel/debug/ppe/entries`)
-- **`devmem`** busybox applet — required for Frame Engine register access and CPU overclock (`CONFIG_BUSYBOX_DEFAULT_DEVMEM=y`)
+- **`devmem`** busybox applet — required for Frame Engine register access; CPU
+  overclock in the 700-1400 MHz range uses cpufreq and does not need it
 - WiFi token_info debugfs for per-band WiFi stats (`/sys/kernel/debug/ieee80211/phy0/mt76/token_info`)
 - Optional: [air_tools](https://github.com/merbanan/air_tools) scripts for additional Frame Engine debugging
 
@@ -101,7 +103,7 @@ ssh root@router 'chmod +x /usr/libexec/rpcd/luci.airoha_npu && /etc/init.d/rpcd 
 |------|--------|----------|
 | NPU status | `/sys/bus/platform/drivers/airoha-npu/`, `dmesg` | Yes |
 | CPU frequency | `/sys/devices/system/cpu/cpufreq/policy0/` | Yes |
-| Overclock PLL | `devmem` registers (0x1fa202b4, 0x1fa202b8) | devmem |
+| Overclock | cpufreq OPP + boost (700-1400 MHz); `devmem` PLL (0x1fa202b4/0x1fa202b8) otherwise | cpufreq / devmem |
 | PPE entries | `/sys/kernel/debug/ppe/{entries,bind}` | Yes |
 | WiFi token pool | `/sys/kernel/debug/ieee80211/phy0/mt76/token_info` | Optional |
 | WiFi station stats | `iw dev <iface> station dump` | Optional |
@@ -137,7 +139,7 @@ luci-app-airoha-npu/
 | `getFrameEngine` | PSE/GDM/CDM register counters | — |
 | `setGovernor` | Change CPU governor | `governor` |
 | `setMaxFreq` | Set CPU max frequency | `freq` (kHz) |
-| `setOverclock` | Direct PLL frequency set | `freq_mhz` |
+| `setOverclock` | Set frequency: OPP/boost for 700-1400 MHz, direct PLL otherwise | `freq_mhz` |
 
 ## Version History
 
