@@ -102,6 +102,12 @@ get_status() {
 		fi
 	fi
 
+	# /dev/mem is not available on kernels built without CONFIG_DEVMEM; fall
+	# back to the cpufreq value so the UI does not report a bogus 0 MHz.
+	if [ "$pll_freq" -eq 0 ] && [ "${cpu_cur_freq:-0}" -gt 0 ]; then
+		pll_freq=$((cpu_cur_freq / 1000))
+	fi
+
 	# Count online CPUs
 	local cpu_count=0
 	if [ -d "/sys/devices/system/cpu" ]; then
@@ -268,14 +274,22 @@ set_max_freq() {
 		return
 	fi
 
-	# Validate freq is in available list
-	local avail=$(cat /sys/devices/system/cpu/cpufreq/policy0/scaling_available_frequencies 2>/dev/null)
-	if ! echo "$avail" | grep -qw "$freq"; then
+	local policy="/sys/devices/system/cpu/cpufreq/policy0"
+	local avail=$(cat "$policy/scaling_available_frequencies" 2>/dev/null)
+	local boost_avail=$(cat "$policy/scaling_boost_frequencies" 2>/dev/null)
+
+	# Turbo OPPs (1250-1400) only appear in scaling_boost_frequencies and are
+	# usable once /sys/devices/system/cpu/cpufreq/boost is enabled.
+	if echo "$boost_avail" | grep -qw "$freq"; then
+		echo 1 > /sys/devices/system/cpu/cpufreq/boost 2>/dev/null
+	fi
+
+	if ! echo "$avail $boost_avail" | grep -qw "$freq"; then
 		printf '{"error":"invalid frequency: %s"}' "$freq"
 		return
 	fi
 
-	echo "$freq" > /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq 2>/dev/null
+	echo "$freq" > "$policy/scaling_max_freq" 2>/dev/null
 	if [ $? -eq 0 ]; then
 		printf '{"result":"ok","freq":%d}' "$freq"
 	else
@@ -295,6 +309,36 @@ set_overclock() {
 	# Validate range (500-1600, crash likely above 1500 at stock voltage)
 	if [ "$target_mhz" -lt 500 ] || [ "$target_mhz" -gt 1600 ]; then
 		echo '{"error":"frequency must be 500-1600 MHz"}'
+		return
+	fi
+
+	local policy="/sys/devices/system/cpu/cpufreq/policy0"
+	local target_hz=$((target_mhz * 1000))
+	local avail=$(cat "$policy/scaling_available_frequencies" 2>/dev/null)
+	local boost_avail=$(cat "$policy/scaling_boost_frequencies" 2>/dev/null)
+
+	# 700-1400 MHz are real OPPs; 1250-1400 are turbo OPPs that become usable
+	# once boost is enabled.  Use cpufreq instead of poking PLL registers.
+	if echo "$avail $boost_avail" | grep -qw "$target_hz"; then
+		if ! echo "$avail" | grep -qw "$target_hz"; then
+			echo 1 > /sys/devices/system/cpu/cpufreq/boost 2>/dev/null
+		fi
+		echo performance > "$policy/scaling_governor" 2>/dev/null
+		echo "$target_hz" > "$policy/scaling_max_freq" 2>/dev/null
+		local actual=$(cat "$policy/scaling_cur_freq" 2>/dev/null)
+		if [ -n "$actual" ] && [ "$actual" -gt 0 ]; then
+			printf '{"result":"ok","target_mhz":%d,"actual_mhz":%d,"pcw":0,"posdiv":0}' \
+				"$target_mhz" "$((actual / 1000))"
+		else
+			echo '{"error":"failed to set frequency"}'
+		fi
+		return
+	fi
+
+	# Arbitrary frequencies still need the direct PLL path, which requires
+	# /dev/mem.  Say so instead of silently returning 0 MHz.
+	if [ ! -e /dev/mem ]; then
+		echo '{"error":"only OPP frequencies (700-1400 MHz) are supported without /dev/mem"}'
 		return
 	fi
 
