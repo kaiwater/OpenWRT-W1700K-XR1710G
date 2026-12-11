@@ -82,6 +82,13 @@ get_status() {
 		cpu_min_freq=$(cat "$cpufreq_path/scaling_min_freq" 2>/dev/null || echo 0)
 		cpu_max_freq=$(cat "$cpufreq_path/scaling_max_freq" 2>/dev/null || echo 0)
 		cpu_avail_freqs=$(cat "$cpufreq_path/scaling_available_frequencies" 2>/dev/null || echo "")
+		# The turbo OPPs (1250-1400 MHz) live in scaling_boost_frequencies and
+		# only become selectable once boost is enabled, so merge them in for
+		# the UI's max-frequency list.
+		local cpu_boost_freqs=$(cat "$cpufreq_path/scaling_boost_frequencies" 2>/dev/null)
+		if [ -n "$cpu_boost_freqs" ]; then
+			cpu_avail_freqs=$(printf '%s %s' "$cpu_avail_freqs" "$cpu_boost_freqs" | tr ' ' '\n' | grep -v '^$' | sort -n -u | tr '\n' ' ')
+		fi
 	fi
 
 	# Read actual PLL frequency from hardware (detects overclock)
