@@ -1,0 +1,20 @@
+usteer: keep the libpcap unused-result warnings non-fatal
+
+usteer's CMakeLists.txt adds -Werror.  libpcap 1.10.6 marks the
+pcap_compile/pcap_setfilter/pcap_loop results with warn_unused_result,
+so the monitor tool fails to build.  Keep that one warning a warning.
+
+--- a/net/usteer/Makefile
++++ b/net/usteer/Makefile
+@@ -14,6 +14,10 @@
+ PKG_MAINTAINER:=David Bauer <mail@david-bauer.net>
+ PKG_LICENSE:=GPL-2.0-only
+ 
+ PKG_BUILD_DEPENDS:=libpcap
+ 
++# usteer's CMakeLists.txt adds -Werror; libpcap marks the pcap_* calls
++# warn_unused_result, which makes ap-monitor fail to compile.
++TARGET_CFLAGS += -Wno-error=unused-result
++
+ include $(INCLUDE_DIR)/package.mk
+ include $(INCLUDE_DIR)/cmake.mk
