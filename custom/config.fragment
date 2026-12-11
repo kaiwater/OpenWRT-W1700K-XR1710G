@@ -6,9 +6,9 @@
 # not listed here: they are defined by the target/device profile and the
 # author's DEVICE_PACKAGES.
 #
-# Proxy: passwall + sing-box (reference: kaiwater/wrt_release proxy.config).
-# Dropped by request: istorex, pbr, adguardhome, OpenClash, argon-config,
-# daed, samba_ksmbd (no USB storage use case).
+# Proxy: passwall + OpenClash + sing-box (reference: kaiwater/wrt_release
+# proxy.config).  Dropped by request: istorex, pbr, adguardhome,
+# argon-config, daed, samba_ksmbd (no USB storage use case).
 
 # ---------- proxy ----------
 CONFIG_PACKAGE_luci-app-passwall=y
@@ -23,6 +23,12 @@ CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Xray_Plugin=y
 CONFIG_PACKAGE_sing-box=y
 CONFIG_PACKAGE_xray-core=y
 CONFIG_PACKAGE_xray-plugin=y
+
+# OpenClash: the feed app is the LuCI frontend only; openclash-core is our
+# local package that installs the pinned aarch64 mihomo as
+# /etc/openclash/core/clash_meta, so no runtime download is needed.
+CONFIG_PACKAGE_luci-app-openclash=y
+CONFIG_PACKAGE_openclash-core=y
 
 # ---------- applications ----------
 CONFIG_PACKAGE_btop=y
