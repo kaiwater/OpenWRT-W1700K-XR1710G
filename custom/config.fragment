@@ -89,6 +89,12 @@ CONFIG_PACKAGE_at=y
 CONFIG_PACKAGE_openssl-util=y
 CONFIG_PACKAGE_openssh-client=y
 
+# ---------- package manager ----------
+# fanboy's apk package has mbedtls/openssl variants and no plain "apk"; the
+# seed disables both, leaving the image without a package manager.  Pin the
+# default variant (the previous fanboy image had it enabled).
+CONFIG_PACKAGE_apk-mbedtls=y
+
 # ---------- requested basic tools ----------
 CONFIG_PACKAGE_fping=y
 CONFIG_PACKAGE_mtr-nojson=y
